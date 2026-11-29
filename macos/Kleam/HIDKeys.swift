@@ -10,7 +10,6 @@ final class HIDKeyboard {
     private var manager: IOHIDManager?
     private var started = false
     private var held = Set<UInt16>()
-    private let runLoopMode = CFRunLoopMode.commonModes
 
     static func accessGranted() -> Bool {
         IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted
@@ -44,10 +43,10 @@ final class HIDKeyboard {
             let keyboard = Unmanaged<HIDKeyboard>.fromOpaque(context).takeUnretainedValue()
             keyboard.handle(value)
         }, context)
-        IOHIDManagerScheduleWithRunLoop(manager, CFRunLoopGetMain(), runLoopMode.rawValue)
+        IOHIDManagerScheduleWithRunLoop(manager, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
         let status = IOHIDManagerOpen(manager, IOOptionBits(kIOHIDOptionsTypeNone))
         guard status == kIOReturnSuccess else {
-            IOHIDManagerUnscheduleFromRunLoop(manager, CFRunLoopGetMain(), runLoopMode.rawValue)
+            IOHIDManagerUnscheduleFromRunLoop(manager, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
             return
         }
         self.manager = manager
@@ -60,7 +59,7 @@ final class HIDKeyboard {
             held.removeAll()
             return
         }
-        IOHIDManagerUnscheduleFromRunLoop(manager, CFRunLoopGetMain(), runLoopMode.rawValue)
+        IOHIDManagerUnscheduleFromRunLoop(manager, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
         IOHIDManagerClose(manager, IOOptionBits(kIOHIDOptionsTypeNone))
         self.manager = nil
         started = false
