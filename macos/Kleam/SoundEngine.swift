@@ -104,29 +104,13 @@ final class SoundEngine {
     func setOutputDevice(uid: String) throws {
         let deviceID = try resolveDeviceID(uid: uid)
         outputDeviceUID = uid
-        for player in players {
-            player.stop()
-        }
-        if engine.isRunning {
-            engine.stop()
-        }
-        try assignOutputDevice(deviceID)
-        if !players.isEmpty {
-            try reconnectGraph()
-        }
-        try engine.start()
-        for player in players {
-            player.play()
-        }
-        applyMixerVolume()
+        try rebuildGraph(assigning: deviceID)
     }
 
     /// Plays one click from `slug` without changing the active bank.
     /// Audible even while muted, so a menu preview can be heard.
     func preview(slug: String) throws {
-        if !engine.isRunning {
-            handleConfigurationChange()
-        }
+        ensureRunning()
         guard engine.isRunning else { throw EngineError.outputDevice }
         let resolved = SwitchCatalog.resolvedSlug(slug)
         let sample = try previewSample(slug: resolved)
@@ -146,6 +130,8 @@ final class SoundEngine {
         if settings.upDown {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
                 guard let self else { return }
+                self.ensureRunning()
+                guard self.engine.isRunning else { return }
                 _ = self.schedule(
                     sample.up,
                     pitch: 1,
@@ -211,8 +197,9 @@ final class SoundEngine {
     func play(keyCode: UInt16, stroke: Stroke) -> Played? {
         if stroke == .up && !settings.upDown { return nil }
         if !settings.enabled || settings.volume <= 0.001 { return nil }
+        ensureRunning()
         let bank = stroke == .down ? down : up
-        guard !bank.isEmpty, !players.isEmpty else { return nil }
+        guard engine.isRunning, !bank.isEmpty, !players.isEmpty else { return nil }
 
         let variant = Int(keyCode) % bank.count
         let source = bank[variant]
@@ -233,8 +220,9 @@ final class SoundEngine {
     @discardableResult
     func playMouse(stroke: Stroke) -> Played? {
         if !settings.enabled || settings.volume <= 0.001 { return nil }
+        ensureRunning()
         let source = stroke == .down ? mouseDown : mouseUp
-        guard let source, !players.isEmpty else { return nil }
+        guard engine.isRunning, let source, !players.isEmpty else { return nil }
         let pitch = settings.randomPitch ? randomPitch() : 1
         return schedule(
             source,
@@ -339,27 +327,61 @@ final class SoundEngine {
 
     private func handleConfigurationChange() {
         guard !players.isEmpty, !rebuildingGraph else { return }
-        rebuildingGraph = true
-        defer { rebuildingGraph = false }
         do {
-            for player in players {
-                player.stop()
-            }
-            try reconnectGraph()
-            if !engine.isRunning {
-                try engine.start()
-            }
-            for player in players {
-                player.play()
-            }
-            applyMixerVolume()
+            try rebuildGraph(assigning: try resolveDeviceID(uid: outputDeviceUID))
         } catch {
             return
         }
     }
 
+    private func ensureRunning() {
+        if !engine.isRunning {
+            handleConfigurationChange()
+        }
+    }
+
+    /// Stop, assign the output device, reconnect at the current hardware rate, then start.
+    /// `AVAudioEngineConfigurationChange` is delivered asynchronously on the main queue, including
+    /// notifications posted by our own stop/start, so the re-entry flag stays set until those run.
+    private func rebuildGraph(assigning deviceID: AudioDeviceID) throws {
+        rebuildingGraph = true
+        defer { finishGraphRebuild() }
+        for player in players {
+            player.stop()
+        }
+        resetVoices()
+        if engine.isRunning {
+            engine.stop()
+        }
+        try assignOutputDevice(deviceID)
+        if !players.isEmpty {
+            try reconnectGraph()
+        }
+        try engine.start()
+        for player in players {
+            player.play()
+        }
+        applyMixerVolume()
+    }
+
+    private func finishGraphRebuild() {
+        DispatchQueue.main.async { [weak self] in
+            self?.rebuildingGraph = false
+        }
+    }
+
+    private func resetVoices() {
+        for index in busy.indices {
+            busy[index] = false
+            generation[index] += 1
+        }
+        inflight.removeAll()
+    }
+
     private func reconnectGraph() throws {
-        guard let format = down.first?.format else { return }
+        guard let format = down.first?.format else {
+            throw EngineError.missingSamples
+        }
         engine.disconnectNodeOutput(environment)
         for player in players {
             engine.disconnectNodeOutput(player)
