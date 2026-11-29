@@ -9,6 +9,8 @@ final class HIDKeyboard {
 
     private var manager: IOHIDManager?
     private var started = false
+    private var held = Set<UInt16>()
+    private let runLoopMode = CFRunLoopMode.commonModes
 
     static func accessGranted() -> Bool {
         IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted
@@ -16,6 +18,10 @@ final class HIDKeyboard {
 
     static func requestAccess() {
         _ = IOHIDRequestAccess(kIOHIDRequestTypeListenEvent)
+    }
+
+    deinit {
+        stop()
     }
 
     func start() {
@@ -38,20 +44,55 @@ final class HIDKeyboard {
             let keyboard = Unmanaged<HIDKeyboard>.fromOpaque(context).takeUnretainedValue()
             keyboard.handle(value)
         }, context)
-        IOHIDManagerScheduleWithRunLoop(manager, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
+        IOHIDManagerScheduleWithRunLoop(manager, CFRunLoopGetMain(), runLoopMode.rawValue)
         let status = IOHIDManagerOpen(manager, IOOptionBits(kIOHIDOptionsTypeNone))
-        guard status == kIOReturnSuccess else { return }
+        guard status == kIOReturnSuccess else {
+            IOHIDManagerUnscheduleFromRunLoop(manager, CFRunLoopGetMain(), runLoopMode.rawValue)
+            return
+        }
         self.manager = manager
         started = true
+    }
+
+    func stop() {
+        guard let manager else {
+            started = false
+            held.removeAll()
+            return
+        }
+        IOHIDManagerUnscheduleFromRunLoop(manager, CFRunLoopGetMain(), runLoopMode.rawValue)
+        IOHIDManagerClose(manager, IOOptionBits(kIOHIDOptionsTypeNone))
+        self.manager = nil
+        started = false
+        held.removeAll()
     }
 
     private func handle(_ value: IOHIDValue) {
         let element = IOHIDValueGetElement(value)
         guard IOHIDElementGetUsagePage(element) == UInt32(kHIDPage_KeyboardOrKeypad) else { return }
+        // Binary key elements only. Array, LED, and axis values use a wider range.
         guard IOHIDElementGetLogicalMax(element) <= 1 else { return }
         let usage = IOHIDElementGetUsage(element)
         guard let keyCode = Self.macKeyCode(forHIDUsage: usage) else { return }
-        onKey?(keyCode, IOHIDValueGetIntegerValue(value) != 0)
+        let down = IOHIDValueGetIntegerValue(value) != 0
+        if down {
+            guard held.insert(keyCode).inserted else { return }
+        } else {
+            guard held.remove(keyCode) != nil else { return }
+        }
+        emit(keyCode: keyCode, down: down)
+    }
+
+    /// `claimStroke` and playback run on the main thread alongside NSEvent monitors.
+    private func emit(keyCode: UInt16, down: Bool) {
+        let callback = onKey
+        if Thread.isMainThread {
+            callback?(keyCode, down)
+        } else {
+            DispatchQueue.main.async {
+                callback?(keyCode, down)
+            }
+        }
     }
 
     /// USB HID keyboard usage → macOS virtual key code.

@@ -28,6 +28,8 @@
 	<true/>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSInputMonitoringUsageDescription</key>
+	<string>Kleam needs Input Monitoring to play letter keys on the lock screen.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

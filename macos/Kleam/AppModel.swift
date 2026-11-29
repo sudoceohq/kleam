@@ -30,6 +30,7 @@ final class AppModel: ObservableObject {
     private var relaunching = false
     private var askedForInputMonitoring = false
     private let hidKeyboard = HIDKeyboard()
+    private let strokeLock = NSLock()
     private var recentStrokes: [UInt32: TimeInterval] = [:]
     private var lastMuteUptime: TimeInterval = -.greatestFiniteMagnitude
 
@@ -268,6 +269,8 @@ final class AppModel: ObservableObject {
     private func claimStroke(keyCode: UInt16, down: Bool) -> Bool {
         let now = ProcessInfo.processInfo.systemUptime
         let token = (UInt32(keyCode) << 1) | (down ? 1 : 0)
+        strokeLock.lock()
+        defer { strokeLock.unlock() }
         if let last = recentStrokes[token], now - last < 0.05 {
             return false
         }
@@ -301,6 +304,8 @@ final class AppModel: ObservableObject {
         }
         if granted {
             hidKeyboard.start()
+        } else {
+            hidKeyboard.stop()
         }
     }
 
