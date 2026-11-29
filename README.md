@@ -38,6 +38,14 @@ The latest GitHub Release includes `Kleam-vX.Y.Z-macos.zip`. That link always po
 
 Unzip the archive, copy `Kleam.app` somewhere convenient (for example `~/Applications`), and launch it.
 
+### Install with Homebrew
+
+```sh
+brew install --cask sudoceohq/tap/kleam
+```
+
+Kleam is not notarized, so on first launch macOS blocks it; approve it in **System Settings → Privacy & Security → Open Anyway**, then grant Accessibility. After `brew upgrade --cask kleam` you may need to re-grant Accessibility.
+
 | Requirement | Detail |
 |-------------|--------|
 | Chip | Apple silicon (arm64) |
