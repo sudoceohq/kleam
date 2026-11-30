@@ -28,6 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Same path as CI / Release Please. macos/build.sh already ad-hoc signs (codesign -s -).
       - name: Build Kleam.app
         run: bash macos/build.sh
 
