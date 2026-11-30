@@ -49,6 +49,7 @@ swiftc \
   "$src/AppModel.swift" \
   "$src/SoundEngine.swift" \
   "$src/HIDKeys.swift" \
+  "$src/MicrophoneMonitor.swift" \
   "$src/SwitchCatalog.swift" \
   "$src/MenuView.swift"
 

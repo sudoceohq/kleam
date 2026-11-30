@@ -19,12 +19,19 @@ struct MenuView: View {
             option("Spatial audio", isOn: $model.spatial)
             option("Up/down keystrokes", isOn: $model.upDown)
             option("Mouse clicks", isOn: $model.mouseClicks)
+            option("Mute during calls", isOn: $model.muteDuringCalls)
             sectionDivider
             outputPicker
             Text("Mute  ⌃⌥⌘K")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
                 .padding(.top, 8)
+            if model.autoMuted {
+                Text("Muted: microphone in use")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 2)
+            }
             if !model.trusted {
                 accessNote
             }
@@ -70,6 +77,7 @@ struct MenuView: View {
         .onChange(of: model.spatial) { _, _ in model.applyAudio() }
         .onChange(of: model.upDown) { _, _ in model.applyAudio() }
         .onChange(of: model.mouseClicks) { _, _ in model.applyAudio() }
+        .onChange(of: model.muteDuringCalls) { _, _ in model.applyAudio() }
         .onChange(of: model.outputDeviceUID) { _, _ in model.applyOutputDevice() }
     }
 

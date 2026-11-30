@@ -27,8 +27,8 @@ Apple silicon · macOS 14+ · ad-hoc signed
 
 - Seven original switch packs: Cardboard, Cream, Crystal Purple, Japanese Black, Milky Yellow, Oreo, and Super Red
 - Distinct up/down keystrokes, mouse clicks, spatial audio, and randomized pitching
-- Output-device picker and a mute hotkey (`⌃⌥⌘K`)
-- Quiet menubar presence — the icon strikes through while muted
+- Output-device picker, a mute hotkey (`⌃⌥⌘K`), and auto-mute while the microphone is in use
+- Quiet menubar presence — the icon strikes through while muted, including during a call
 
 ## Download for Mac
 
