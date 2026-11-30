@@ -1,0 +1,138 @@
+name: PR preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+    paths:
+      - "macos/**"
+      - "Package.swift"
+      - "Package.resolved"
+      - "**/*.xcodeproj/**"
+      - "**/*.xcworkspace/**"
+      - "**/*.swift"
+      - ".github/workflows/pr-build.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  macos:
+    name: Mac app preview
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Kleam.app
+        run: bash macos/build.sh
+
+      - name: Confirm the bundle
+        run: test -x dist/Kleam.app/Contents/MacOS/Kleam
+
+      - name: Zip the app
+        id: zip
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          short_sha="${HEAD_SHA:0:7}"
+          zip_name="Kleam-pr${PR_NUMBER}-${short_sha}.zip"
+          ditto -c -k --keepParent dist/Kleam.app "$zip_name"
+          {
+            echo "name=${zip_name}"
+            echo "short_sha=${short_sha}"
+            echo "built_at=$(date -u +'%Y-%m-%d %H:%M UTC')"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload artifact
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.zip.outputs.name }}
+          path: ${{ steps.zip.outputs.name }}
+          retention-days: 14
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Post sticky PR comment
+        uses: actions/github-script@v7
+        env:
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+          ARTIFACT_NAME: ${{ steps.zip.outputs.name }}
+          SHORT_SHA: ${{ steps.zip.outputs.short_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BUILT_AT: ${{ steps.zip.outputs.built_at }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.event.pull_request.head.sha }}
+        with:
+          script: |
+            const marker = '<!-- kleam-pr-build -->';
+            const body = [
+              marker,
+              '## Kleam PR preview',
+              '',
+              '| | |',
+              '|---|---|',
+              `| Commit | [\`${process.env.SHORT_SHA}\`](${process.env.COMMIT_URL}) |`,
+              `| Built | ${process.env.BUILT_AT} |`,
+              `| Artifact | [${process.env.ARTIFACT_NAME}](${process.env.ARTIFACT_URL}) |`,
+              `| Workflow | [Run](${process.env.RUN_URL}) |`,
+              '',
+              'This build is **ad-hoc signed and not notarized**. On first launch, right-click Kleam.app and choose **Open**, or run:',
+              '',
+              '```sh',
+              'xattr -dr com.apple.quarantine Kleam.app',
+              '```',
+              '',
+              'Artifact downloads require being signed in to GitHub.',
+              '',
+            ].join('\n');
+
+            try {
+              const comments = await github.paginate(
+                github.rest.issues.listComments,
+                {
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: context.issue.number,
+                }
+              );
+              const existing = comments.find((comment) =>
+                comment.body?.includes(marker)
+              );
+              if (existing) {
+                await github.rest.issues.updateComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  comment_id: existing.id,
+                  body,
+                });
+              } else {
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: context.issue.number,
+                  body,
+                });
+              }
+            } catch (error) {
+              const status = error.status || error.statusCode;
+              const message = error.message || String(error);
+              const permissionDenied =
+                status === 401 ||
+                status === 403 ||
+                status === 404 ||
+                /resource not accessible by (integration|github app)/i.test(
+                  message
+                );
+              if (permissionDenied) {
+                core.warning(`Skipping PR comment: ${message}`);
+                return;
+              }
+              throw error;
+            }
