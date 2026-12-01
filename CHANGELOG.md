@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.2.0](https://github.com/sudoceohq/kleam/compare/v1.1.0...v1.2.0) (2026-12-01)
+
+
+### Features
+
+* auto-mute while the microphone is in use ([636f49a](https://github.com/sudoceohq/kleam/commit/636f49a398dc1b1a944ce22f16a7b62d0485d635))
+* auto-mute while the microphone is in use ([96ce2af](https://github.com/sudoceohq/kleam/commit/96ce2af7126ebc17186e1a9160c9a8d0052f46eb))
+
+
+### Bug Fixes
+
+* harden lock-screen HID listening and Input Monitoring ([b8bbae1](https://github.com/sudoceohq/kleam/commit/b8bbae11d98b01bd6ea53fcc606ac2da0507b083))
+* keep audio playing after an output device change ([f7119e9](https://github.com/sudoceohq/kleam/commit/f7119e96f59ab8ecaef3077ac18f6f1acb98a737))
+* play letter keys on the macOS lock screen ([10fd439](https://github.com/sudoceohq/kleam/commit/10fd4396add7055fb1a6870a75186a4f39121b0b))
+* play letter keys on the macOS lock screen ([7442351](https://github.com/sudoceohq/kleam/commit/74423511d95ac042a08db761c84d2a61daa80e61))
+* schedule HID on CFRunLoop default mode ([3448665](https://github.com/sudoceohq/kleam/commit/344866557e317d66d56cf650fa96014bca8a36fa))
+* stop the audio graph before a device-change rebuild ([22958e4](https://github.com/sudoceohq/kleam/commit/22958e4dd1c50d9c4b24506a1c3bcee96263cd46))
+
 ## [1.1.0](https://github.com/sudoceohq/kleam/compare/v1.0.1...v1.1.0) (2026-11-27)
 
 
