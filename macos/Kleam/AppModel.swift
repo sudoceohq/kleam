@@ -4,6 +4,8 @@ import SwiftUI
 
 final class AppModel: ObservableObject {
     @Published var enabled: Bool
+    @Published var muteDuringCalls: Bool
+    @Published var microphoneInUse = false
     @Published var volume: Double
     @Published var randomPitch: Bool
     @Published var spatial: Bool
@@ -19,7 +21,11 @@ final class AppModel: ObservableObject {
     @Published var showAbout = false
     @Published var switchMenuOpen = false
 
+    var autoMuted: Bool { muteDuringCalls && microphoneInUse }
+    var soundsAudible: Bool { enabled && !autoMuted }
+
     let engine = SoundEngine()
+    private let microphoneMonitor = MicrophoneMonitor()
     private var globalMonitor: Any?
     private var localMonitor: Any?
     private var globalMouseMonitor: Any?
@@ -38,6 +44,7 @@ final class AppModel: ObservableObject {
     init() {
         let defaults = UserDefaults.standard
         enabled = defaults.object(forKey: Keys.enabled) as? Bool ?? true
+        muteDuringCalls = defaults.object(forKey: Keys.muteDuringCalls) as? Bool ?? true
         volume = defaults.object(forKey: Keys.volume) as? Double ?? 0.82
         randomPitch = defaults.object(forKey: Keys.randomPitch) as? Bool ?? true
         spatial = defaults.object(forKey: Keys.spatial) as? Bool ?? true
@@ -65,6 +72,12 @@ final class AppModel: ObservableObject {
         }
         applyAudio()
         installMonitors()
+        microphoneMonitor.onChange = { [weak self] inUse in
+            guard let self else { return }
+            self.microphoneInUse = inUse
+            self.applyAudio()
+        }
+        microphoneMonitor.start()
         refreshInputMonitoring(prompt: true)
         inputTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
             self?.refreshInputMonitoring(prompt: false)
@@ -85,6 +98,7 @@ final class AppModel: ObservableObject {
 
     func applyAudio() {
         UserDefaults.standard.set(enabled, forKey: Keys.enabled)
+        UserDefaults.standard.set(muteDuringCalls, forKey: Keys.muteDuringCalls)
         UserDefaults.standard.set(volume, forKey: Keys.volume)
         UserDefaults.standard.set(randomPitch, forKey: Keys.randomPitch)
         UserDefaults.standard.set(spatial, forKey: Keys.spatial)
@@ -94,7 +108,7 @@ final class AppModel: ObservableObject {
         UserDefaults.standard.set(outputDeviceUID, forKey: Keys.outputDeviceUID)
         engine.update(
             SoundSettings(
-                enabled: enabled,
+                enabled: soundsAudible,
                 volume: Float(volume),
                 randomPitch: randomPitch,
                 spatial: spatial,
@@ -415,6 +429,7 @@ final class AppModel: ObservableObject {
 
 private enum Keys {
     static let enabled = "enabled"
+    static let muteDuringCalls = "muteDuringCalls"
     static let volume = "volume"
     static let randomPitch = "randomPitch"
     static let spatial = "spatial"

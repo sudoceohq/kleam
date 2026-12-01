@@ -14,8 +14,8 @@ struct KleamApp: App {
         MenuBarExtra {
             MenuView(model: model)
         } label: {
-            Image(nsImage: model.enabled ? MenuIcon.sound : MenuIcon.muted)
-                .accessibilityLabel(model.enabled ? "Kleam" : "Kleam, muted")
+            Image(nsImage: model.soundsAudible ? MenuIcon.sound : MenuIcon.muted)
+                .accessibilityLabel(model.soundsAudible ? "Kleam" : "Kleam, muted")
         }
         .menuBarExtraStyle(.window)
     }
